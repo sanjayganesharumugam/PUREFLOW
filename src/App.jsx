@@ -1501,20 +1501,7 @@ function AdminPage({
       <main className="page-shell">
         <SiteHeader cartItemCount={cartItemCount} />
         <div className="setup-message" role="alert">
-          <h1>Admin access required</h1>
-          <p>
-            Sign in with an account whose role is set to admin directly in
-            Firebase. There is no public admin sign-up.
-          </p>
-          <ol className="admin-access-steps">
-            <li>Open Firebase Console → Authentication → Users and copy the UID for your account.</li>
-            <li>Open Firestore → the <code>users</code> collection → your UID document.</li>
-            <li>Change only <code>role</code> to <code>admin</code> and <code>status</code> to <code>active</code>, then save.</li>
-            <li>Sign out and sign back in, then choose Admin desk from your account.</li>
-          </ol>
-          <p>
-            Do not create a public admin signup or expose a service-account key in the browser.
-          </p>
+          <p>Please sign in with an admin account</p>
           <Link className="text-link" to="/account">
             Go to account
           </Link>
