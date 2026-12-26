@@ -1266,7 +1266,7 @@ async function postAdminRequest(url, authUser, payload) {
   return postApiRequest(url, token, payload);
 }
 
-function ProductImageEditor({ product, isPending, onSave }) {
+function ProductImageEditor({ product, isPending, error, onSave }) {
   const [imageUrl, setImageUrl] = useState(product.imageUrl || "");
 
   useEffect(() => {
@@ -1298,13 +1298,35 @@ function ProductImageEditor({ product, isPending, onSave }) {
             maxLength={2048}
             onChange={(event) => setImageUrl(event.target.value)}
             placeholder="https://res.cloudinary.com/..."
+            required
             type="url"
             value={imageUrl}
           />
         </label>
-        <button className="admin-action" disabled={isPending} type="submit">
-          {isPending ? "Saving…" : imageUrl ? "Save image URL" : "Remove image"}
-        </button>
+        <div className="admin-actions">
+          <button
+            className="admin-action"
+            disabled={isPending || !imageUrl.trim()}
+            type="submit"
+          >
+            {isPending ? "Saving…" : "Save image URL"}
+          </button>
+          {product.imageUrl && (
+            <button
+              className="admin-action admin-action-danger"
+              disabled={isPending}
+              onClick={() => onSave(null)}
+              type="button"
+            >
+              {isPending ? "Saving…" : "Remove image"}
+            </button>
+          )}
+        </div>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </form>
     </article>
   );
@@ -1365,6 +1387,7 @@ function AdminPage({
   authLoading,
   products,
   wholesalePrices,
+  onProductImageUpdated,
 }) {
   const [orders, setOrders] = useState([]);
   const [dealers, setDealers] = useState([]);
@@ -1376,6 +1399,7 @@ function AdminPage({
   const [dealersError, setDealersError] = useState("");
   const [servicesError, setServicesError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionErrorId, setActionErrorId] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [pendingAction, setPendingAction] = useState("");
 
@@ -1470,6 +1494,7 @@ function AdminPage({
   const runAdminAction = async (actionId, url, payload, successMessage) => {
     setPendingAction(actionId);
     setActionError("");
+    setActionErrorId("");
     setActionMessage("");
     try {
       const result = await postAdminRequest(url, authUser, payload);
@@ -1478,8 +1503,11 @@ function AdminPage({
           ? `${successMessage} ${result.notificationWarning}`
           : successMessage,
       );
+      return result;
     } catch (error) {
       setActionError(error.message || "The admin action could not be completed.");
+      setActionErrorId(actionId);
+      return null;
     } finally {
       setPendingAction("");
     }
@@ -1683,14 +1711,23 @@ function AdminPage({
                   key={product.id}
                   product={product}
                   isPending={pendingAction === `${product.id}:image`}
-                  onSave={(imageUrl) =>
-                    runAdminAction(
+                  error={
+                    actionErrorId === `${product.id}:image` ? actionError : ""
+                  }
+                  onSave={async (imageUrl) => {
+                    const result = await runAdminAction(
                       `${product.id}:image`,
                       "/api/admin/update-product-image",
                       { productId: product.id, imageUrl },
-                      `Image URL saved for ${product.name}.`,
-                    )
-                  }
+                      imageUrl
+                        ? `Image URL saved for ${product.name}.`
+                        : `Image removed for ${product.name}.`,
+                    );
+                    if (result) {
+                      onProductImageUpdated(result);
+                    }
+                    return result;
+                  }}
                 />
               ))}
             </div>
@@ -2723,6 +2760,14 @@ export default function App() {
     setCartItems({});
   };
 
+  const updateProductImage = ({ productId, imageUrl }) => {
+    setCatalogProducts((currentProducts) =>
+      currentProducts.map((product) =>
+        product.id === productId ? { ...product, imageUrl } : product,
+      ),
+    );
+  };
+
   const cartItemCount = Object.values(cartItems).reduce(
     (total, quantity) => total + quantity,
     0,
@@ -2835,6 +2880,7 @@ export default function App() {
               authLoading={authLoading}
               products={catalogProducts}
               wholesalePrices={wholesalePrices}
+              onProductImageUpdated={updateProductImage}
             />
           }
         />

@@ -10,6 +10,7 @@ test("product image URLs must use HTTPS on Cloudinary", () => {
     "https://res.cloudinary.com/pureflow/image/upload/purifier.jpg",
   );
   assert.equal(normalizeCloudinaryImageUrl(""), null);
+  assert.equal(normalizeCloudinaryImageUrl(null), null);
   assert.throws(
     () => normalizeCloudinaryImageUrl("http://res.cloudinary.com/image.jpg"),
     /secure URL/,
