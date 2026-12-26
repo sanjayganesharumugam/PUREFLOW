@@ -294,6 +294,15 @@ input {
   border: 1px solid rgb(21 128 61 / 18%);
 }
 
+.product-art-illustration {
+  z-index: 1;
+  display: block;
+  width: min(100%, 138px);
+  height: 112px;
+  overflow: visible;
+  filter: drop-shadow(0 5px 5px rgb(18 22 20 / 9%));
+}
+
 .product-art-mark {
   z-index: 1;
   display: grid;
@@ -311,8 +320,14 @@ input {
 
 .product-art-caption {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  z-index: 2;
+  top: 8px;
+  left: 8px;
+  bottom: auto;
+  width: max-content;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 82%);
   color: var(--green-dark);
   font-size: 9px;
   font-weight: 800;
@@ -368,6 +383,31 @@ input {
   margin: 0;
   font-size: 15px;
   font-weight: 800;
+}
+
+.dealer-price-block {
+  display: grid;
+  gap: 4px;
+}
+
+.dealer-price-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--green-dark);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.dealer-price-details del {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.dealer-price-block-detail .dealer-price-details {
+  font-size: 13px;
 }
 
 .add-cart-button {
@@ -432,6 +472,11 @@ input {
   min-height: 104px;
   align-self: start;
   border-radius: 12px;
+}
+
+.cart-product-art .product-art-illustration {
+  width: 76px;
+  height: 92px;
 }
 
 .cart-product-art .product-art-mark {
@@ -1028,6 +1073,15 @@ input {
   background: var(--green-soft);
 }
 
+.dealer-pricing-note {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  color: var(--green-dark) !important;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .account-action-link {
   display: inline-flex;
   min-height: 44px;
@@ -1041,6 +1095,46 @@ input {
 .orders-page,
 .admin-page {
   padding-top: 40px;
+}
+
+.admin-access-steps {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.admin-guide {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--green-soft);
+}
+
+.admin-guide > summary {
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--green-dark);
+  font-weight: 800;
+}
+
+.admin-guide ul {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+  padding-left: 20px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.admin-guide p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .service-form {

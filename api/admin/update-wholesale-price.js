@@ -4,7 +4,10 @@ import {
   requireUser,
   sendApiError,
 } from "../_lib/firebaseAdmin.js";
-import { validateWholesalePrice } from "../_lib/wholesalePrice.js";
+import {
+  calculateWholesaleDiscountPercent,
+  validateWholesalePrice,
+} from "../_lib/wholesalePrice.js";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -25,7 +28,6 @@ export default async function handler(req, res) {
     ) {
       throw new ApiError(400, "A valid product ID is required.");
     }
-    const validatedPrice = validateWholesalePrice(price);
     const { FieldValue } = getFirebaseAdmin();
     const productSnapshot = await admin.db
       .collection("products")
@@ -34,10 +36,18 @@ export default async function handler(req, res) {
     if (!productSnapshot.exists || productSnapshot.data().active !== true) {
       throw new ApiError(404, "The active product could not be found.");
     }
+    const validatedPrice = validateWholesalePrice(
+      price,
+      productSnapshot.data().price,
+    );
 
     await admin.db.collection("wholesalePrices").doc(productId).set({
       productId,
       price: validatedPrice,
+      discountPercent: calculateWholesaleDiscountPercent(
+        productSnapshot.data().price,
+        validatedPrice,
+      ),
       updatedBy: admin.uid,
       updatedAt: FieldValue.serverTimestamp(),
     });

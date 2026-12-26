@@ -63,7 +63,11 @@ export function priceCart({
     const wholesalePrice = wholesalePricesById.get(productId);
     const unitPriceRupees =
       profile.role === "dealer" ? wholesalePrice?.price : product.price;
-    if (!Number.isSafeInteger(unitPriceRupees) || unitPriceRupees < 1) {
+    if (
+      !Number.isSafeInteger(unitPriceRupees) ||
+      unitPriceRupees < 1 ||
+      (profile.role === "dealer" && unitPriceRupees >= product.price)
+    ) {
       throw new ApiError(400, `A valid price is unavailable for ${product.name}.`);
     }
 

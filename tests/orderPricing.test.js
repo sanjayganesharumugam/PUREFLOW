@@ -63,6 +63,21 @@ test("approved dealer totals use wholesale prices", () => {
   assert.equal(priced.items[0].unitPricePaise, 900000);
 });
 
+test("dealer prices must stay below customer retail at checkout", () => {
+  for (const price of [12000, 12500]) {
+    assert.throws(
+      () =>
+        priceCart({
+          items: [{ productId: "aqua-ro-uv", quantity: 5 }],
+          profile: { role: "dealer", status: "approved" },
+          productsById: new Map([["aqua-ro-uv", activeProduct]]),
+          wholesalePricesById: new Map([["aqua-ro-uv", { price }]]),
+        }),
+      /valid price is unavailable/,
+    );
+  }
+});
+
 test("cart validation rejects duplicate products and invalid quantities", () => {
   assert.throws(
     () =>

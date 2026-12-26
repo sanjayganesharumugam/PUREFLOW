@@ -22,7 +22,12 @@ import { Link, NavLink, Route, Routes, useParams } from "react-router-dom";
 import { products } from "./data/products.js";
 import { getNextOrderStatuses } from "./data/orderStatuses.js";
 import { getNextServiceStatuses } from "./data/serviceStatuses.js";
-import { getProductUnitPrice } from "./data/pricing.js";
+import {
+  DEFAULT_DEALER_DISCOUNT_PERCENT,
+  getDiscountPercent,
+  getDefaultWholesalePrice,
+  getProductUnitPrice,
+} from "./data/pricing.js";
 import { registerPushNotifications } from "./pushNotifications.js";
 import {
   auth,
@@ -123,6 +128,8 @@ function ProductCard({
   onAddToCart,
 }) {
   const unitPrice = getProductUnitPrice(product, userProfile, wholesalePrices);
+  const isApprovedDealer =
+    userProfile?.role === "dealer" && userProfile.status === "approved";
 
   return (
     <article className="product-card">
@@ -139,9 +146,12 @@ function ProductCard({
           <h3>{product.name}</h3>
         </Link>
         <p className="product-description">{product.description}</p>
-        <p className="product-price">
-          {formatProductPrice(unitPrice, userProfile, wholesalePricesLoading)}
-        </p>
+        <ProductPrice
+          product={product}
+          unitPrice={unitPrice}
+          isApprovedDealer={isApprovedDealer}
+          isLoading={wholesalePricesLoading}
+        />
         <button
           className="add-cart-button"
           type="button"
@@ -155,16 +165,89 @@ function ProductCard({
   );
 }
 
+function ProductIllustration({ product }) {
+  const productArtByCategory = {
+    Purifiers: (
+      <g>
+        <rect x="42" y="12" width="76" height="126" rx="15" fill="#fff" stroke="#a9cdb2" strokeWidth="3" />
+        <rect x="54" y="24" width="52" height="43" rx="8" fill="#e9f6ed" />
+        <rect x="66" y="35" width="28" height="18" rx="4" fill="#15803d" opacity=".88" />
+        <circle cx="80" cy="89" r="4" fill="#39a66a" />
+        <path d="M61 106h38M61 116h28" stroke="#a9cdb2" strokeLinecap="round" strokeWidth="4" />
+        <path d="M118 44h9v21h-9" fill="#d6ece0" stroke="#78ae8a" strokeWidth="3" />
+      </g>
+    ),
+    Dispensers: (
+      <g>
+        <path d="M64 20h32l8 43H56z" fill="#d8f0e4" stroke="#72aa85" strokeWidth="3" />
+        <path d="M72 20v-7h16v7" fill="none" stroke="#72aa85" strokeWidth="3" />
+        <rect x="47" y="62" width="66" height="75" rx="12" fill="#fff" stroke="#8bbd99" strokeWidth="3" />
+        <rect x="59" y="74" width="42" height="35" rx="7" fill="#e9f6ed" />
+        <path d="M80 111v12M73 123h14" stroke="#15803d" strokeLinecap="round" strokeWidth="4" />
+        <path d="M59 58h42" stroke="#78ae8a" strokeWidth="4" />
+      </g>
+    ),
+    Pumps: (
+      <g>
+        <rect x="37" y="46" width="86" height="68" rx="18" fill="#fff" stroke="#927faf" strokeWidth="3" />
+        <circle cx="79" cy="80" r="22" fill="#f4f1fb" stroke="#927faf" strokeWidth="3" />
+        <circle cx="79" cy="80" r="7" fill="#695788" />
+        <path d="M79 58v15m22 7H86M79 102V87M57 80h15" stroke="#927faf" strokeLinecap="round" strokeWidth="4" />
+        <path d="M50 46V32h28V20h21" fill="none" stroke="#927faf" strokeLinecap="round" strokeLinejoin="round" strokeWidth="5" />
+        <path d="M48 114v12h64v-12" fill="none" stroke="#927faf" strokeLinecap="round" strokeWidth="4" />
+      </g>
+    ),
+    Filters: (
+      <g>
+        {[44, 72, 100].map((x, index) => (
+          <g key={x}>
+            <rect x={x} y={35 + (index === 1 ? -8 : 0)} width="21" height="83" rx="10" fill="#fff" stroke="#c5a86d" strokeWidth="3" />
+            <rect x={x + 4} y={49 + (index === 1 ? -8 : 0)} width="13" height="7" rx="3" fill="#f2d98e" />
+            <path d={`M${x + 5} ${75 + (index === 1 ? -8 : 0)}h11`} stroke="#c5a86d" strokeLinecap="round" strokeWidth="3" />
+            <rect x={x + 6} y="117" width="9" height="9" rx="2" fill="#c5a86d" />
+          </g>
+        ))}
+        <path d="M43 127h80" stroke="#c5a86d" strokeLinecap="round" strokeWidth="4" />
+      </g>
+    ),
+    Spares: (
+      <g>
+        <path d="M101 28a28 28 0 0 0-36 35l-27 27a13 13 0 0 0 18 18l27-27a28 28 0 0 0 35-36L102 61 88 47z" fill="#fff" stroke="#ba8073" strokeLinejoin="round" strokeWidth="4" />
+        <circle cx="51" cy="99" r="4" fill="#ba8073" />
+        <path d="M85 75l16 16" stroke="#f1d2cb" strokeLinecap="round" strokeWidth="6" />
+      </g>
+    ),
+  };
+
+  return (
+    <svg
+      className="product-art-illustration"
+      viewBox="0 0 160 150"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <ellipse cx="80" cy="139" rx="48" ry="5" fill="rgba(18,22,20,.12)" />
+      {productArtByCategory[product.category] || productArtByCategory.Purifiers}
+    </svg>
+  );
+}
+
 function ProductArt({ product, className = "", decorative = false }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const artClass = `product-art product-art-${product.category.toLowerCase()} ${className}`;
 
-  if (product.imageUrl) {
+  useEffect(() => {
+    setImageFailed(false);
+  }, [product.imageUrl, product.id]);
+
+  if (product.imageUrl && !imageFailed) {
     return (
       <img
         className={`product-photo ${artClass}`}
         src={product.imageUrl}
         alt={decorative ? "" : product.name}
         loading="lazy"
+        onError={() => setImageFailed(true)}
       />
     );
   }
@@ -176,8 +259,47 @@ function ProductArt({ product, className = "", decorative = false }) {
       aria-label={decorative ? undefined : `${product.name} illustration`}
       aria-hidden={decorative ? "true" : undefined}
     >
-      <span className="product-art-mark">P</span>
-      <span className="product-art-caption">{product.category}</span>
+      <ProductIllustration product={product} />
+      <span className="product-art-caption">{product.category} illustration</span>
+    </div>
+  );
+}
+
+function ProductPrice({
+  product,
+  unitPrice,
+  isApprovedDealer,
+  isLoading,
+  detail = false,
+}) {
+  const priceClass = detail ? "detail-price" : "product-price";
+
+  if (!isApprovedDealer) {
+    return (
+      <p className={priceClass}>
+        {unitPrice === null
+          ? formatProductPrice(unitPrice, null, isLoading)
+          : formatPrice(unitPrice)}
+      </p>
+    );
+  }
+
+  if (unitPrice === null) {
+    return (
+      <p className={priceClass}>
+        {isLoading ? "Loading dealer price…" : "Dealer price unavailable"}
+      </p>
+    );
+  }
+
+  const discountPercent = getDiscountPercent(product.price, unitPrice);
+  return (
+    <div className={`dealer-price-block${detail ? " dealer-price-block-detail" : ""}`}>
+      <p className={priceClass}>{formatPrice(unitPrice)} dealer price</p>
+      <p className="dealer-price-details">
+        <del>{formatPrice(product.price)}</del>
+        <span>{discountPercent}% off · save {formatPrice(product.price - unitPrice)}</span>
+      </p>
     </div>
   );
 }
@@ -535,6 +657,12 @@ function AccountPage({
                 Your dealer application is waiting for admin approval.
               </p>
             )}
+            {userProfile.role === "dealer" &&
+              userProfile.status === "approved" && (
+                <p className="dealer-pricing-note" role="status">
+                  Dealer prices are shown below customer retail. Each product shows its exact discount and savings; the initial price is 20% off. Minimum order: 5 units per product.
+                </p>
+              )}
             {userProfile.role === "admin" && (
               <p className="profile-note">
                 Admin access is managed directly in Firebase.
@@ -1139,12 +1267,14 @@ function ProductImageEditor({ product, isPending, onSave }) {
 
 function WholesalePriceEditor({ product, priceData, isPending, onSave }) {
   const [price, setPrice] = useState(
-    priceData?.price === undefined ? "" : String(priceData.price),
+    String(priceData?.price ?? getDefaultWholesalePrice(product.price)),
   );
 
   useEffect(() => {
-    setPrice(priceData?.price === undefined ? "" : String(priceData.price));
-  }, [priceData?.price]);
+    setPrice(
+      String(priceData?.price ?? getDefaultWholesalePrice(product.price)),
+    );
+  }, [priceData?.price, product.price]);
 
   const submitPrice = (event) => {
     event.preventDefault();
@@ -1155,18 +1285,19 @@ function WholesalePriceEditor({ product, priceData, isPending, onSave }) {
     <article className="admin-card product-image-card">
       <div className="product-image-details">
         <h3>{product.name}</h3>
-        <p>{product.category} · Retail {formatPrice(product.price)}</p>
+        <p>{product.category} · Customer retail {formatPrice(product.price)}</p>
         <p>
           {priceData?.price
-            ? `Current wholesale: ${formatPrice(priceData.price)}`
-            : "No wholesale price set."}
+            ? `Current dealer price: ${formatPrice(priceData.price)} · ${getDiscountPercent(product.price, priceData.price)}% below retail`
+            : `Suggested ${DEFAULT_DEALER_DISCOUNT_PERCENT}% discount: ${formatPrice(getDefaultWholesalePrice(product.price))}`}
         </p>
       </div>
       <form className="product-image-form" onSubmit={submitPrice}>
         <label>
-          Wholesale price (rupees)
+          Dealer price (rupees)
           <input
             min="1"
+            max={product.price - 1}
             onChange={(event) => setPrice(event.target.value)}
             required
             step="1"
@@ -1330,6 +1461,15 @@ function AdminPage({
             Sign in with an account whose role is set to admin directly in
             Firebase. There is no public admin sign-up.
           </p>
+          <ol className="admin-access-steps">
+            <li>Open Firebase Console → Authentication → Users and copy the UID for your account.</li>
+            <li>Open Firestore → the <code>users</code> collection → your UID document.</li>
+            <li>Change only <code>role</code> to <code>admin</code> and <code>status</code> to <code>active</code>, then save.</li>
+            <li>Sign out and sign back in, then choose Admin desk from your account.</li>
+          </ol>
+          <p>
+            Do not create a public admin signup or expose a service-account key in the browser.
+          </p>
           <Link className="text-link" to="/account">
             Go to account
           </Link>
@@ -1349,6 +1489,19 @@ function AdminPage({
         <p className="admin-intro">
           Order and dealer lists update live from Firestore.
         </p>
+        <details className="admin-guide" open>
+          <summary>Admin panel guide</summary>
+          <ul>
+            <li><strong>Dealer applications:</strong> approve or reject pending dealer accounts.</li>
+            <li><strong>Service desk:</strong> review addresses, phone numbers, selected map pins, and move requests through Requested, Scheduled, Completed, or Cancelled.</li>
+            <li><strong>Product image URLs:</strong> paste an HTTPS Cloudinary image URL. Until then, customers see the built-in category illustration.</li>
+            <li><strong>Dealer prices:</strong> initial prices are 20% below retail. Change a product’s rupee price here; it must stay below the customer price. Dealer orders require 5 units of each item.</li>
+            <li><strong>Recent orders:</strong> review payment-verified orders and advance supported statuses. Customer notifications are attempted after status changes.</li>
+          </ul>
+          <p>
+            All changes are saved through authenticated Vercel server functions. Admin status is assigned manually in Firebase; there is no public admin signup.
+          </p>
+        </details>
         {actionMessage && (
           <p className="success-message" role="status">
             {actionMessage}
@@ -1490,7 +1643,7 @@ function AdminPage({
           <details className="product-image-management">
             <summary id="admin-images-title">Manage product image URLs</summary>
             <p className="admin-intro">
-              Use HTTPS Cloudinary image URLs. Changes appear in the catalog automatically.
+              Real photos need an HTTPS Cloudinary URL. Until you add one, customers see the built-in category illustration. Changes appear in the catalog automatically.
             </p>
             <div className="admin-list">
               {products.map((product) => (
@@ -1516,7 +1669,7 @@ function AdminPage({
           <details className="product-image-management">
             <summary id="admin-wholesale-title">Manage dealer wholesale prices</summary>
             <p className="admin-intro">
-              Set the server-calculated per-unit price in rupees. Approved dealers must order at least 5 units of each item.
+              The suggested dealer price is 20% below retail. Set a different whole-rupee price for each product, always below retail. The server recalculates totals from Firestore. Approved dealers must order at least 5 units of each item.
             </p>
             <div className="admin-list">
               {products.map((product) => (
@@ -1679,9 +1832,16 @@ function ProductDetailPage({
         <div className="product-detail-info">
           <p className="eyebrow">{product.category}</p>
           <h1 id="product-title">{product.name}</h1>
-          <p className="detail-price">
-            {formatProductPrice(unitPrice, userProfile, wholesalePricesLoading)}
-          </p>
+          <ProductPrice
+            product={product}
+            unitPrice={unitPrice}
+            isApprovedDealer={
+              userProfile?.role === "dealer" &&
+              userProfile.status === "approved"
+            }
+            isLoading={wholesalePricesLoading}
+            detail
+          />
           <p className="detail-description">{product.description}</p>
           <button
             className="primary-button detail-add-button"
@@ -1924,21 +2084,28 @@ function CartPage({
             <div className="cart-list">
               {items.map((product) => {
                 const quantity = cartItems[product.id];
-                const artClass = `product-art product-art-${product.category.toLowerCase()}`;
+                const unitPrice = getProductUnitPrice(
+                  product,
+                  userProfile,
+                  wholesalePrices,
+                );
 
                 return (
                   <article className="cart-line" key={product.id}>
-                    <div className={`${artClass} cart-product-art`} aria-hidden="true">
-                      <span className="product-art-mark">P</span>
-                    </div>
+                    <ProductArt
+                      product={product}
+                      decorative
+                      className="cart-product-art"
+                    />
                     <div className="cart-line-content">
                       <p className="product-category">{product.category}</p>
                       <h2>{product.name}</h2>
-                      <p className="cart-line-price">
-                      {getProductUnitPrice(product, userProfile, wholesalePrices) === null
-                        ? "Wholesale price unavailable"
-                        : `${formatPrice(getProductUnitPrice(product, userProfile, wholesalePrices))} each`}
-                      </p>
+                      <ProductPrice
+                        product={product}
+                        unitPrice={unitPrice}
+                        isApprovedDealer={isApprovedDealer}
+                        isLoading={wholesalePricesLoading}
+                      />
                       {isApprovedDealer && (
                       <p className="cart-line-price">
                         Minimum {minimumQuantity} units per product.
@@ -1980,12 +2147,9 @@ function CartPage({
                       </div>
                     </div>
                     <p className="cart-line-total">
-                      {getProductUnitPrice(product, userProfile, wholesalePrices) === null
+                      {unitPrice === null
                         ? "Price unavailable"
-                        : formatPrice(
-                            getProductUnitPrice(product, userProfile, wholesalePrices) *
-                              quantity,
-                          )}
+                        : formatPrice(unitPrice * quantity)}
                     </p>
                   </article>
                 );
