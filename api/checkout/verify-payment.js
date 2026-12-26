@@ -10,6 +10,7 @@ import {
   getRazorpayCredentials,
   hasValidRazorpaySignature,
 } from "../_lib/razorpay.js";
+import { applyApiCors } from "../_lib/cors.js";
 
 function isValidIdentifier(value) {
   return (
@@ -21,6 +22,9 @@ function isValidIdentifier(value) {
 }
 
 export default async function handler(req, res) {
+  if (!applyApiCors(req, res)) {
+    return;
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
@@ -131,6 +135,9 @@ export default async function handler(req, res) {
         customerEmail: pendingOrder.customerEmail,
         customerName: pendingOrder.customerName,
         customerPhone: pendingOrder.customerPhone || null,
+        ...(pendingOrder.deliveryAddress
+          ? { deliveryAddress: pendingOrder.deliveryAddress }
+          : {}),
         userRole: pendingOrder.userRole,
         dealerUid: pendingOrder.dealerUid,
         items: pendingOrder.items,
@@ -153,7 +160,7 @@ export default async function handler(req, res) {
         messaging,
         userId: user.uid,
         email: record.customerEmail,
-        phone: record.customerPhone,
+        phone: record.customerPhone || record.deliveryAddress?.phone,
         displayName: record.customerName,
         title: "Order placed",
         body: `Your order ${orderId} has been placed.`,

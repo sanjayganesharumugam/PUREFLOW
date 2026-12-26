@@ -9,8 +9,13 @@ import {
   createRazorpayOrder,
   getRazorpayCredentials,
 } from "../_lib/razorpay.js";
+import { validateDeliveryAddress } from "../_lib/deliveryAddress.js";
+import { applyApiCors } from "../_lib/cors.js";
 
 export default async function handler(req, res) {
+  if (!applyApiCors(req, res)) {
+    return;
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
@@ -19,6 +24,7 @@ export default async function handler(req, res) {
   try {
     const user = await requireUser(req);
     const cartItems = validateCartItems(req.body?.items);
+    const deliveryAddress = validateDeliveryAddress(req.body?.deliveryAddress);
     const { db } = user;
 
     const productSnapshots = await Promise.all(
@@ -65,6 +71,7 @@ export default async function handler(req, res) {
       customerEmail: user.profile.email,
       customerName: user.profile.displayName,
       customerPhone: user.profile.phone || null,
+      deliveryAddress,
       userRole: user.profile.role,
       dealerUid: user.profile.role === "dealer" ? user.uid : null,
       items: pricedCart.items,

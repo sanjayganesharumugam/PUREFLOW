@@ -593,6 +593,35 @@ input {
   font-weight: 700;
 }
 
+.checkout-address {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.checkout-address h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.order-delivery {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.order-delivery p {
+  margin: 5px 0;
+}
+
+.order-delivery a {
+  color: var(--green-dark);
+  font-weight: 700;
+}
+
 .checkout-button {
   width: 100%;
   margin-top: 16px;

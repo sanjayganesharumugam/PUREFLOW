@@ -26,9 +26,14 @@ For notifications, configure EmailJS and TextBee values from `.env.example` in V
 
 ## Android app
 
-The Capacitor Android project is in `android/`. Add the Firebase Android app with application ID `com.pureflow.store`, then place its `google-services.json` at `android/app/google-services.json` (the file is ignored by Git).
+The Capacitor Android project is in `android/`.
 
-Run `npm run android:sync` to build the web app and copy it into Android. Use `npm run android:open` to open Android Studio and build an APK. Android Studio and the Android SDK are required. Push notifications additionally require Firebase Cloud Messaging configuration and the user must enable notifications from the app's Account screen.
+1. In Firebase, add an Android app with package name `com.pureflow.store` and download its `google-services.json`.
+2. Put that file at `android/app/google-services.json`. It is ignored by Git; do not commit it.
+3. Run `npm run android:sync` to build the web app and sync Capacitor.
+4. To build a debug APK on Windows, run `cd android` and then `.\gradlew.bat assembleDebug`. The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Android Studio and the Android SDK are required. Push notifications additionally require Firebase Cloud Messaging configuration and the user must enable notifications from the app's Account screen.
 
 ## Checks
 

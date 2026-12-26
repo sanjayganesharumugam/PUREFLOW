@@ -22,6 +22,7 @@ import { Link, NavLink, Route, Routes, useParams } from "react-router-dom";
 import { products } from "./data/products.js";
 import { getNextOrderStatuses } from "./data/orderStatuses.js";
 import { getNextServiceStatuses } from "./data/serviceStatuses.js";
+import { isValidDeliveryAddress } from "./data/deliveryAddress.js";
 import {
   DEFAULT_DEALER_DISCOUNT_PERCENT,
   getDiscountPercent,
@@ -29,6 +30,7 @@ import {
   getProductUnitPrice,
 } from "./data/pricing.js";
 import { registerPushNotifications } from "./pushNotifications.js";
+import { postApiRequest } from "./apiClient.js";
 import {
   auth,
   db,
@@ -843,6 +845,46 @@ function formatOrderTotal(totalPaise) {
   return formatPrice(totalPaise / 100);
 }
 
+function getOpenStreetMapUrl(location) {
+  if (
+    !location ||
+    !Number.isFinite(location.latitude) ||
+    !Number.isFinite(location.longitude) ||
+    location.latitude < -90 ||
+    location.latitude > 90 ||
+    location.longitude < -180 ||
+    location.longitude > 180
+  ) {
+    return null;
+  }
+
+  return `https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=16/${location.latitude}/${location.longitude}`;
+}
+
+function DeliveryAddressDetails({ deliveryAddress }) {
+  if (!deliveryAddress || typeof deliveryAddress !== "object") {
+    return null;
+  }
+
+  const mapUrl = getOpenStreetMapUrl(deliveryAddress.location);
+  return (
+    <div className="order-delivery">
+      <strong>Delivery address</strong>
+      <p>
+        {deliveryAddress.name} · {deliveryAddress.phone}
+        <br />
+        {deliveryAddress.address}, {deliveryAddress.city},{" "}
+        {deliveryAddress.state} {deliveryAddress.pinCode}
+      </p>
+      {mapUrl && (
+        <a href={mapUrl} rel="noreferrer" target="_blank">
+          Open map pin
+        </a>
+      )}
+    </div>
+  );
+}
+
 function ServicePage({
   cartItemCount,
   authUser,
@@ -930,7 +972,7 @@ function ServicePage({
 
     try {
       const token = await authUser.getIdToken();
-      const result = await postCheckoutRequest(
+      const result = await postApiRequest(
         "/api/services/create-booking",
         token,
         form,
@@ -1197,6 +1239,9 @@ function OrdersPage({ cartItemCount, authUser, userProfile, authLoading, authErr
                   </span>
                 </div>
                 <p className="order-date">{formatOrderDate(order.createdAt)}</p>
+                <DeliveryAddressDetails
+                  deliveryAddress={order.deliveryAddress}
+                />
                 <ul className="order-items">
                   {(Array.isArray(order.items) ? order.items : []).map((item) => (
                     <li key={item.productId}>
@@ -1218,7 +1263,7 @@ function OrdersPage({ cartItemCount, authUser, userProfile, authLoading, authErr
 
 async function postAdminRequest(url, authUser, payload) {
   const token = await authUser.getIdToken();
-  return postCheckoutRequest(url, token, payload);
+  return postApiRequest(url, token, payload);
 }
 
 function ProductImageEditor({ product, isPending, onSave }) {
@@ -1725,6 +1770,9 @@ function AdminPage({
                   <p className="order-date">
                     {order.customerName} · {formatOrderDate(order.createdAt)}
                   </p>
+                  <DeliveryAddressDetails
+                    deliveryAddress={order.deliveryAddress}
+                  />
                   <ul className="order-items">
                     {(Array.isArray(order.items) ? order.items : []).map((item) => (
                       <li key={item.productId}>
@@ -1918,31 +1966,6 @@ function loadRazorpayCheckout() {
   return razorpayScriptPromise;
 }
 
-async function postCheckoutRequest(url, token, payload) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    console.error("Checkout API returned an unreadable response.", error);
-    throw new Error("Checkout service returned an invalid response.");
-  }
-
-  if (!response.ok) {
-    throw new Error(result.error || "Checkout could not be completed.");
-  }
-
-  return result;
-}
-
 function CartPage({
   cartItemCount,
   cartItems,
@@ -1962,6 +1985,17 @@ function CartPage({
   const [checkoutError, setCheckoutError] = useState("");
   const [placedOrderId, setPlacedOrderId] = useState("");
   const [notificationWarning, setNotificationWarning] = useState("");
+  const [deliveryAddress, setDeliveryAddress] = useState(() => ({
+    name: userProfile?.displayName || "",
+    phone: /^\d{10}$/.test(userProfile?.phone || "")
+      ? userProfile.phone
+      : "",
+    address: "",
+    city: "",
+    state: "",
+    pinCode: "",
+    location: null,
+  }));
   const items = products.filter((product) => cartItems[product.id] > 0);
   const isApprovedDealer =
     userProfile?.role === "dealer" && userProfile.status === "approved";
@@ -1980,8 +2014,20 @@ function CartPage({
     (userProfile?.role === "customer" && userProfile.status === "active") ||
     isApprovedDealer;
 
+  const updateDeliveryAddress = (event) => {
+    setDeliveryAddress((currentAddress) => ({
+      ...currentAddress,
+      [event.target.name]: event.target.value,
+    }));
+  };
+
   const startCheckout = async () => {
-    if (!authUser || !canCheckout || items.length === 0) {
+    if (
+      !authUser ||
+      !canCheckout ||
+      items.length === 0 ||
+      !isValidDeliveryAddress(deliveryAddress)
+    ) {
       return;
     }
 
@@ -1989,7 +2035,7 @@ function CartPage({
     setCheckoutError("");
     try {
       const token = await authUser.getIdToken();
-      const order = await postCheckoutRequest(
+      const order = await postApiRequest(
         "/api/checkout/create-order",
         token,
         {
@@ -1997,6 +2043,7 @@ function CartPage({
             productId: product.id,
             quantity: cartItems[product.id],
           })),
+          deliveryAddress,
         },
       );
       await loadRazorpayCheckout();
@@ -2009,13 +2056,14 @@ function CartPage({
         description: "Water purifier products",
         order_id: order.razorpayOrderId,
         prefill: {
-          name: userProfile.displayName,
+          name: deliveryAddress.name,
           email: userProfile.email,
+          contact: deliveryAddress.phone,
         },
         theme: { color: "#15803d" },
         handler: async (paymentResponse) => {
           try {
-            const verifiedOrder = await postCheckoutRequest(
+            const verifiedOrder = await postApiRequest(
               "/api/checkout/verify-payment",
               token,
               {
@@ -2169,9 +2217,115 @@ function CartPage({
                 </p>
               )}
               <p>Shipping and any applicable charges are calculated at checkout.</p>
+              {hasValidPrices && subtotal > 100000 && (
+                <p className="pending-message" role="status">
+                  For orders above ₹1,00,000, UPI may be unavailable. Choose
+                  Netbanking or Card in Razorpay.
+                </p>
+              )}
               <p className="checkout-note">
                 Razorpay test mode only. No live payment keys are accepted.
               </p>
+              <div className="auth-form checkout-address">
+                <h2>Delivery details</h2>
+                <label>
+                  Full name
+                  <input
+                    autoComplete="name"
+                    maxLength={100}
+                    name="name"
+                    onChange={updateDeliveryAddress}
+                    required
+                    value={deliveryAddress.name}
+                  />
+                </label>
+                <label>
+                  10-digit phone
+                  <input
+                    autoComplete="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    minLength={10}
+                    name="phone"
+                    onChange={updateDeliveryAddress}
+                    pattern="[0-9]{10}"
+                    required
+                    type="tel"
+                    value={deliveryAddress.phone}
+                  />
+                </label>
+                <label>
+                  Address
+                  <textarea
+                    autoComplete="street-address"
+                    maxLength={500}
+                    minLength={5}
+                    name="address"
+                    onChange={updateDeliveryAddress}
+                    required
+                    rows={3}
+                    value={deliveryAddress.address}
+                  />
+                </label>
+                <label>
+                  City
+                  <input
+                    autoComplete="address-level2"
+                    maxLength={100}
+                    minLength={2}
+                    name="city"
+                    onChange={updateDeliveryAddress}
+                    required
+                    value={deliveryAddress.city}
+                  />
+                </label>
+                <label>
+                  State
+                  <input
+                    autoComplete="address-level1"
+                    maxLength={100}
+                    minLength={2}
+                    name="state"
+                    onChange={updateDeliveryAddress}
+                    required
+                    value={deliveryAddress.state}
+                  />
+                </label>
+                <label>
+                  6-digit PIN
+                  <input
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    minLength={6}
+                    name="pinCode"
+                    onChange={updateDeliveryAddress}
+                    pattern="[0-9]{6}"
+                    required
+                    value={deliveryAddress.pinCode}
+                  />
+                </label>
+                <React.Suspense
+                  fallback={
+                    <div className="empty-state" role="status">
+                      Loading map…
+                    </div>
+                  }
+                >
+                  <ServiceLocationMap
+                    help="Optional: tap the OpenStreetMap to add a delivery pin."
+                    label="Optional delivery map pin"
+                    location={deliveryAddress.location}
+                    mapLabel="Choose delivery location"
+                    onPick={(location) =>
+                      setDeliveryAddress((currentAddress) => ({
+                        ...currentAddress,
+                        location,
+                      }))
+                    }
+                  />
+                </React.Suspense>
+              </div>
               {checkoutError && (
                 <p className="form-error" role="alert">
                   {checkoutError}
@@ -2201,6 +2355,7 @@ function CartPage({
                 disabled={
                   !canCheckout ||
                   !hasValidPrices ||
+                  !isValidDeliveryAddress(deliveryAddress) ||
                   (isApprovedDealer &&
                     items.some((product) => cartItems[product.id] < minimumQuantity)) ||
                   authLoading ||

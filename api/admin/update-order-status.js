@@ -6,8 +6,12 @@ import {
 } from "../_lib/firebaseAdmin.js";
 import { validateOrderStatusTransition } from "../_lib/orderWorkflow.js";
 import { sendCustomerNotifications } from "../_lib/customerNotifications.js";
+import { applyApiCors } from "../_lib/cors.js";
 
 export default async function handler(req, res) {
+  if (!applyApiCors(req, res)) {
+    return;
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
@@ -56,7 +60,9 @@ export default async function handler(req, res) {
       messaging,
       userId: orderForNotification.customerUid,
       email: orderForNotification.customerEmail,
-      phone: orderForNotification.customerPhone,
+      phone:
+        orderForNotification.customerPhone ||
+        orderForNotification.deliveryAddress?.phone,
       displayName: orderForNotification.customerName,
       title: "Order status updated",
       body: `Order ${orderId} is now ${status}.`,

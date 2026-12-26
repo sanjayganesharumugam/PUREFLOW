@@ -32,18 +32,22 @@ function MapViewport({ location }) {
   return null;
 }
 
-export default function ServiceLocationMap({ location, onPick }) {
+export default function ServiceLocationMap({
+  location,
+  onPick,
+  label = "Optional map pin",
+  help = "Tap the map to mark the service location. Keep the written address above.",
+  mapLabel = "Choose service location",
+}) {
   const selectedPosition = location
     ? [location.latitude, location.longitude]
     : null;
 
   return (
     <div className="service-map-section">
-      <p className="service-map-label">Optional map pin</p>
-      <p className="service-map-help">
-        Tap the map to mark the service location. Keep the written address above.
-      </p>
-      <div className="service-map" role="application" aria-label="Choose service location">
+      <p className="service-map-label">{label}</p>
+      <p className="service-map-help">{help}</p>
+      <div className="service-map" role="application" aria-label={mapLabel}>
         <MapContainer
           center={[20.5937, 78.9629]}
           zoom={5}

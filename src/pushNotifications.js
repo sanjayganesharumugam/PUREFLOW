@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { postApiRequest } from "./apiClient.js";
 
 export async function registerPushNotifications(authUser) {
   if (!Capacitor.isNativePlatform()) {
@@ -47,24 +48,7 @@ export async function registerPushNotifications(authUser) {
     await PushNotifications.register();
     const token = await registrationResult;
     const idToken = await authUser.getIdToken();
-    const response = await fetch("/api/notifications/register-device", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${idToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ token }),
-    });
-    let result;
-    try {
-      result = await response.json();
-    } catch (error) {
-      console.error("Push registration API returned an unreadable response.", error);
-      throw new Error("The push registration service returned an invalid response.");
-    }
-    if (!response.ok) {
-      throw new Error(result.error || "This device could not be registered.");
-    }
+    await postApiRequest("/api/notifications/register-device", idToken, { token });
 
     return "Push notifications are enabled on this Android device.";
   } finally {

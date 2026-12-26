@@ -6,8 +6,12 @@ import {
 } from "../_lib/firebaseAdmin.js";
 import { validateServiceBooking } from "../_lib/serviceWorkflow.js";
 import { sendCustomerNotifications } from "../_lib/customerNotifications.js";
+import { applyApiCors } from "../_lib/cors.js";
 
 export default async function handler(req, res) {
+  if (!applyApiCors(req, res)) {
+    return;
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
