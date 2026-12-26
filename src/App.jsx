@@ -24,6 +24,10 @@ import { getNextOrderStatuses } from "./data/orderStatuses.js";
 import { getNextServiceStatuses } from "./data/serviceStatuses.js";
 import { isValidDeliveryAddress } from "./data/deliveryAddress.js";
 import {
+  getRazorpayErrorMessage,
+  getRazorpayPaymentResponse,
+} from "./data/razorpayPaymentResponse.js";
+import {
   DEFAULT_DEALER_DISCOUNT_PERCENT,
   getDiscountPercent,
   getDefaultWholesalePrice,
@@ -2070,9 +2074,34 @@ function CartPage({
           deliveryAddress,
         },
       );
-      await loadRazorpayCheckout();
 
-      const checkout = new window.Razorpay({
+      const verifyPayment = async (result) => {
+        try {
+          const paymentResponse = getRazorpayPaymentResponse(result);
+
+          const verifiedOrder = await postApiRequest(
+            "/api/checkout/verify-payment",
+            token,
+            {
+              orderId: order.orderId,
+              razorpayOrderId: paymentResponse.razorpay_order_id,
+              razorpayPaymentId: paymentResponse.razorpay_payment_id,
+              razorpaySignature: paymentResponse.razorpay_signature,
+            },
+          );
+          setPlacedOrderId(verifiedOrder.orderId);
+          setNotificationWarning(verifiedOrder.notificationWarning || "");
+          onOrderPlaced();
+        } catch (error) {
+          setCheckoutError(
+            getRazorpayErrorMessage(error, "Payment verification failed."),
+          );
+        } finally {
+          setIsCheckingOut(false);
+        }
+      };
+
+      const checkoutOptions = {
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
@@ -2085,27 +2114,22 @@ function CartPage({
           contact: deliveryAddress.phone,
         },
         theme: { color: "#15803d" },
-        handler: async (paymentResponse) => {
-          try {
-            const verifiedOrder = await postApiRequest(
-              "/api/checkout/verify-payment",
-              token,
-              {
-                orderId: order.orderId,
-                razorpayOrderId: paymentResponse.razorpay_order_id,
-                razorpayPaymentId: paymentResponse.razorpay_payment_id,
-                razorpaySignature: paymentResponse.razorpay_signature,
-              },
-            );
-            setPlacedOrderId(verifiedOrder.orderId);
-            setNotificationWarning(verifiedOrder.notificationWarning || "");
-            onOrderPlaced();
-          } catch (error) {
-            setCheckoutError(error.message);
-          } finally {
-            setIsCheckingOut(false);
-          }
-        },
+      };
+
+      if (Capacitor.getPlatform() === "android") {
+        const { Checkout } = await import("capacitor-razorpay");
+        const paymentResult = await Checkout.open({
+          ...checkoutOptions,
+          amount: String(order.amount),
+        });
+        await verifyPayment(paymentResult);
+        return;
+      }
+
+      await loadRazorpayCheckout();
+      const checkout = new window.Razorpay({
+        ...checkoutOptions,
+        handler: verifyPayment,
         modal: {
           ondismiss: () => setIsCheckingOut(false),
         },
@@ -2119,7 +2143,9 @@ function CartPage({
       });
       checkout.open();
     } catch (error) {
-      setCheckoutError(error.message || "Checkout could not be started.");
+      setCheckoutError(
+        getRazorpayErrorMessage(error, "Checkout could not be started."),
+      );
       setIsCheckingOut(false);
     }
   };

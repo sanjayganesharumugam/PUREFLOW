@@ -1,0 +1,59 @@
+diff --git a/node_modules/capacitor-razorpay/android/build.gradle b/node_modules/capacitor-razorpay/android/build.gradle
+index c29f9bd..a74168a 100644
+--- a/node_modules/capacitor-razorpay/android/build.gradle
++++ b/node_modules/capacitor-razorpay/android/build.gradle
+@@ -7,7 +7,7 @@ ext {
+ buildscript {
+     repositories {
+         google()
+-        jcenter()
++        mavenCentral()
+     }
+     dependencies {
+         classpath 'com.android.tools.build:gradle:8.2.1'
+@@ -35,7 +35,7 @@ android {
+     buildTypes {
+         release {
+             minifyEnabled false
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+         }
+     }
+     lintOptions {
+diff --git a/node_modules/capacitor-razorpay/android/src/main/java/com/ionicframework/capacitor/Checkout.java b/node_modules/capacitor-razorpay/android/src/main/java/com/ionicframework/capacitor/Checkout.java
+index a921b60..ebf6b8f 100644
+--- a/node_modules/capacitor-razorpay/android/src/main/java/com/ionicframework/capacitor/Checkout.java
++++ b/node_modules/capacitor-razorpay/android/src/main/java/com/ionicframework/capacitor/Checkout.java
+@@ -7,11 +7,11 @@ import android.util.Log;
+ import androidx.activity.result.ActivityResult;
+ 
+ import com.getcapacitor.JSObject;
+-import com.getcapacitor.NativePlugin;
+ import com.getcapacitor.Plugin;
+ import com.getcapacitor.PluginCall;
+ import com.getcapacitor.PluginMethod;
+ import com.getcapacitor.annotation.ActivityCallback;
++import com.getcapacitor.annotation.CapacitorPlugin;
+ import com.razorpay.CheckoutActivity;
+ import com.razorpay.ExternalWalletListener;
+ import com.razorpay.PaymentData;
+@@ -21,7 +21,8 @@ import com.razorpay.PaymentResultWithDataListener;
+ import org.json.JSONException;
+ import org.json.JSONObject;
+ 
+-@NativePlugin(
++@CapacitorPlugin(
++        name = "Checkout",
+         requestCodes = {com.razorpay.Checkout.RZP_REQUEST_CODE}
+ )
+ public class Checkout extends Plugin  {
+@@ -38,7 +39,8 @@ public class Checkout extends Plugin  {
+             startActivityForResult(call,intent,"handleOnActivityResult");
+ 
+         } catch (Exception e) {
+-            Log.d("Error", e.getLocalizedMessage());
++            Log.e("Checkout", "Could not start Razorpay Checkout.", e);
++            call.reject("Could not start Razorpay Checkout.", e);
+         }
+     }
+ 

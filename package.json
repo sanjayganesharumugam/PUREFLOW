@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
+    "postinstall": "patch-package",
     "seed:products": "node --env-file=.env.local scripts/seedDemoProducts.js",
     "android:add": "cap add android",
     "android:sync": "npm run build && cap sync android",
@@ -20,6 +21,7 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "@capacitor/push-notifications": "^9.0.3",
+    "capacitor-razorpay": "1.3.0",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
     "leaflet": "^1.9.4",
@@ -30,6 +32,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "patch-package": "^8.0.1",
     "vite": "^7.1.10"
   }
 }
