@@ -13,6 +13,9 @@
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android"
   },
+  "overrides": {
+    "jwks-rsa": "3.2.0"
+  },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
